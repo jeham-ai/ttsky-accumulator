@@ -1,40 +1,37 @@
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
+# Copyright (c) 2026 Jeham
 # SPDX-License-Identifier: Apache-2.0
-
+import random
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles
-
+from cocotb.triggers import Timer
 
 @cocotb.test()
-async def test_project(dut):
-    dut._log.info("Start")
-
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
-
-    # Reset
-    dut._log.info("Reset")
+async def accumulator_test(dut):
+    rng = random.Random(42)
+    ref = 0
+    dut.clk.value = 0
+    dut.rst_n.value = 0
     dut.ena.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
-    dut.rst_n.value = 1
-
-    dut._log.info("Test project behavior")
-
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
-
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
-
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
-
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+    async def cycle(reset, selected, enabled, data):
+        nonlocal ref
+        dut.clk.value = 0
+        dut.rst_n.value = reset
+        dut.ena.value = selected
+        dut.ui_in.value = data
+        dut.uio_in.value = enabled
+        await Timer(50, unit="ns")
+        dut.clk.value = 1
+        if not reset:
+            ref = 0
+        elif selected and enabled:
+            ref = (ref + data) & 255
+        await Timer(50, unit="ns")
+        assert int(dut.uo_out.value) == ref
+        assert int(dut.uio_out.value) == (2 if reset and selected and enabled else 0)
+        assert int(dut.uio_oe.value) == 2
+    for vector in [(0,1,0,0),(1,1,1,250),(1,1,1,10),(1,1,0,99),(1,0,1,33),(0,1,1,255),(1,1,1,7)]:
+        await cycle(*vector)
+    for _ in range(1000):
+        await cycle(int(rng.randrange(32)!=0),rng.randrange(2),rng.randrange(2),rng.randrange(256))
+    dut._log.info("PASS: 1007 cycles, including harness selection gating and output direction")

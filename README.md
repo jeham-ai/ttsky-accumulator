@@ -1,42 +1,40 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Eight-bit accumulator ASIC
 
-# Tiny Tapeout Verilog Project Template
+Author: **Jeham**. License: Apache-2.0.
 
-- [Read the documentation for project](docs/info.md)
+A small synchronous unsigned accumulator prepared for the Tiny Tapeout SKY130 interface. This repository contains only this educational accumulator project and its tests/documentation.
 
-## What is Tiny Tapeout?
+## Interface
+- `ui_in[7:0]`: value to add.
+- `uo_out[7:0]`: accumulated sum, wrapping modulo 256.
+- `uio_in[0]`: accumulation enable.
+- `uio_out[1]`: valid; this is the only bidirectional pin configured as an output.
+- `clk`: rising-edge clock, target 10 MHz.
+- `rst_n`: synchronous active-low reset; hold low across an active clock edge.
+- `ena`: harness selection. Accumulation requires both `ena` and `uio_in[0]`. Disabled cycles hold the sum and clear valid. Reset takes priority.
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+## Verification
+`test/test.py` uses an independent Python reference model for 1,007 directed/random cycles: accumulation, overflow, reset priority, holding state, selection gating and pin directions. The same test runs against RTL and the generated SKY130 cell netlist.
 
-To learn more and get started, visit https://tinytapeout.com.
+Before publication, the local candidate completed LibreLane 3.0.17 hardening with SKY130A, passed 19 applicable official Tiny Tapeout prechecks, and passed both RTL and gate-level functional simulation. Local native simulator/checker versions differed from the hosted workflow. The hosted workflow results and its commit-specific artifacts are the authoritative repository evidence; inspect them before submission.
 
-## Set up your Verilog project
+[Official workflow runs](https://github.com/jeham-ai/ttsky-accumulator/actions)
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+## Reproduce tests
+Install Icarus Verilog and Python 3.11 in an isolated environment, then:
+```
+pip install -r test/requirements.txt
+cd test
+make
+python -m cocotb_tools.check_results results.xml
+```
+The official `gds` workflow generates the layout, runs precheck, and runs gate-level tests with the matching PDK models. Its artifacts contain the generated submission files and provenance. The optional FPGA workflow is separate from ASIC verification.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+## Manufacturing status
+This is a submission candidate for a shared Tiny Tapeout chip, not a separately packaged accumulator IC. No manufacturing submission, reservation or purchase has been made. Passing repository checks does not by itself reserve a shuttle slot or constitute provider acceptance. Revalidate against the selected run's final requirements before any submission. No production scan/fault-coverage claim is made, and gate tests use functional cell models rather than SDF timing simulation.
 
-## Enable GitHub actions to build the results page
+## Test hardware
+Use the development kit compatible with the selected Tiny Tapeout run and its supported control software. Initially reset the design and apply slow clocked test vectors, comparing results with the reference model. See [project documentation](docs/info.md) and [test-board plan](docs/test-board.md).
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
-
-## Resources
-
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
-
-## What next?
-
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## Upstream attribution
+Based on the [official SKY130 Verilog template](https://github.com/TinyTapeout/ttsky-verilog-template), snapshot 9b7c4c5441c83268b3e53596b471a4e92a3e2ab5. Upstream template license and notices are retained. Accumulator RTL, wrapper, tests and project documentation were prepared for Jeham.
